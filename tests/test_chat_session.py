@@ -102,7 +102,7 @@ class ChatSessionTest(unittest.TestCase):
         self.assertEqual(len(second.request.messages), 3)
 
     def test_request_json_includes_system_messages_and_tool_schema(self):
-        session = ChatSession(FakeModel(), "sys", tools=FakeTools())
+        session = ChatSession(FakeModel(), "sys", tools=FakeTools(specs=(READ_FILE,)))
         list(session.ask("hi"))
         payload = session.turns[0].request.to_dict()
         self.assertEqual(payload["messages"], [

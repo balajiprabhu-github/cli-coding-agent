@@ -2,8 +2,9 @@ import os
 import tempfile
 import unittest
 
+from codeagent.application.tool_registry import ToolRegistry
 from codeagent.domain.message import ToolCall
-from codeagent.infrastructure.file_tools import FileTools
+from codeagent.infrastructure.file_tools import builtin_tools
 from codeagent.infrastructure.safety import MAX_READ_BYTES
 
 
@@ -11,7 +12,9 @@ class FileToolsTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = os.path.realpath(self._tmp.name)
-        self.tools = FileTools(self.root)
+        self.tools = ToolRegistry()
+        for tool in builtin_tools(self.root):
+            self.tools.register(tool)
 
     def tearDown(self):
         self._tmp.cleanup()

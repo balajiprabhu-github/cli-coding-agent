@@ -21,6 +21,22 @@ class ChatModel(ABC):
         """Yield the assistant's reply as text chunks, and each tool call it makes."""
 
 
+class Tool(ABC):
+    """One tool the model may call."""
+
+    @property
+    @abstractmethod
+    def spec(self) -> ToolSpec:
+        """The name, description and argument schema the model is told about."""
+
+    @abstractmethod
+    def run(self, **arguments) -> str:
+        """Do the work and return the text the model should see.
+
+        Raise an exception to report a failure; its message goes back to the model.
+        """
+
+
 class ToolSet(ABC):
     """The tools the model may call, and the code that runs them."""
 

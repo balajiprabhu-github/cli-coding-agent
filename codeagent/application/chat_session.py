@@ -14,6 +14,7 @@ from typing import Iterator, Optional, Tuple, Union
 
 from ..domain.message import ChatRequest, Message, Role, ToolCall
 from ..domain.ports import ChatModel, ToolSet
+from .context_registry import ContextRegistry
 
 # A safety valve: stop a model that keeps calling tools forever.
 MAX_TOOL_ROUNDS = 8
@@ -38,10 +39,17 @@ class ToolRun:
 
 
 class ChatSession:
-    def __init__(self, model: ChatModel, system_prompt: str, tools: Optional[ToolSet] = None):
+    def __init__(
+        self,
+        model: ChatModel,
+        system_prompt: str,
+        tools: Optional[ToolSet] = None,
+        context: Optional[ContextRegistry] = None,
+    ):
         self._model = model
         self._system_prompt = system_prompt
-        self._tools = tools
+        self._tools = tools  # the tools the model may call; also runs them
+        self._context = context  # extra messages sent before the conversation
         self._history: list = []
         self._turns: list = []
 
@@ -70,10 +78,9 @@ class ChatSession:
         """
         start = len(self._history)
         self._history.append(Message(Role.USER, text))
-        specs = tuple(self._tools.specs) if self._tools else ()
         try:
             for _ in range(MAX_TOOL_ROUNDS):
-                request = ChatRequest(self._system_prompt, self.history, specs)
+                request = self._build_request()
                 reply, calls = yield from self._round(request)
                 self._history.append(Message(Role.ASSISTANT, reply, tool_calls=tuple(calls)))
                 if not calls:
@@ -86,6 +93,11 @@ class ChatSession:
         except BaseException:
             del self._history[start:]
             raise
+
+    def _build_request(self) -> ChatRequest:
+        extra = self._context.messages() if self._context else ()
+        tools = tuple(self._tools.specs) if self._tools else ()
+        return ChatRequest(self._system_prompt, (*extra, *self.history), tools)
 
     def _round(self, request: ChatRequest) -> Iterator[str]:
         """One model call. Yields the text chunks; returns (reply text, tool calls)."""

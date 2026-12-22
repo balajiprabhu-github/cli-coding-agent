@@ -6,8 +6,10 @@ import os
 import sys
 
 from .application.chat_session import ChatSession
+from .application.context_registry import ContextRegistry
+from .application.tool_registry import ToolRegistry
 from .infrastructure.factory import create_model
-from .infrastructure.file_tools import FileTools
+from .infrastructure.file_tools import builtin_tools
 from .interface.cli import Repl
 from .interface.trust import ensure_trusted
 
@@ -23,7 +25,10 @@ def main() -> None:
     # Nothing below runs, and the model is never contacted, until the folder is trusted.
     if not ensure_trusted(folder):
         sys.exit(1)
-    session = ChatSession(create_model(), SYSTEM_PROMPT, tools=FileTools(folder))
+    tools = ToolRegistry()
+    for tool in builtin_tools(folder):
+        tools.register(tool)
+    session = ChatSession(create_model(), SYSTEM_PROMPT, tools=tools, context=ContextRegistry())
     Repl(session).run()
 
 if __name__ == "__main__":

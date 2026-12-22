@@ -1,20 +1,24 @@
-"""File tools: list, read, create, update and delete text files in the working folder.
+"""Built-in tools: list, read, create, update and delete text files in the working folder.
 
-Every path goes through safety.Guard first. Failures come back as 'error: ...'
-text, so the model can read the reason and try something else.
+Each tool is its own class, registered by name in the ToolRegistry. Every path
+goes through safety.Guard first; a refusal raises, and the registry reports the
+reason to the model.
 """
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Callable, Dict, Sequence
+from typing import List
 
-from ..domain.message import ToolCall, ToolSpec
-from ..domain.ports import ToolSet
+from ..domain.message import ToolSpec
+from ..domain.ports import Tool
 from .safety import MAX_READ_BYTES, MAX_WRITE_BYTES, PROTECTED_NAMES, Guard, SafetyError, check_size
 
 MAX_LIST_ENTRIES = 200
+
+PATH = {"type": "string", "description": "Path relative to the working folder, e.g. 'src/app.py'."}
+CONTENT = {"type": "string", "description": "The full text of the file."}
 
 
 def _spec(name: str, description: str, properties: dict, required: list) -> ToolSpec:
@@ -25,57 +29,31 @@ def _spec(name: str, description: str, properties: dict, required: list) -> Tool
     )
 
 
-PATH = {"type": "string", "description": "Path relative to the working folder, e.g. 'src/app.py'."}
-CONTENT = {"type": "string", "description": "The full text of the file."}
-
-SPECS = [
-    _spec("list_files", "List the files and folders in a folder of the working folder.",
-          {"path": {"type": "string", "description": "Folder to list. Use '.' for the working folder."}},
-          []),
-    _spec("read_file", "Read a text file.", {"path": PATH}, ["path"]),
-    _spec("create_file", "Create a new text file. Fails if the file already exists.",
-          {"path": PATH, "content": CONTENT}, ["path", "content"]),
-    _spec("update_file", "Replace the whole content of an existing text file.",
-          {"path": PATH, "content": CONTENT}, ["path", "content"]),
-    _spec("delete_file", "Delete an existing file. Folders cannot be deleted.", {"path": PATH}, ["path"]),
-]
-
-
 def _check_content(content) -> None:
     if not isinstance(content, str):
         raise SafetyError("content must be a string")
     check_size(content, MAX_WRITE_BYTES, "content")
 
 
-class FileTools(ToolSet):
-    def __init__(self, root: "str | Path"):
-        self._guard = Guard(root)
-        self._handlers: Dict[str, Callable[..., str]] = {
-            "list_files": self._list_files,
-            "read_file": self._read_file,
-            "create_file": self._create_file,
-            "update_file": self._update_file,
-            "delete_file": self._delete_file,
-        }
+class _FileTool(Tool):
+    SPEC: ToolSpec
+
+    def __init__(self, guard: Guard):
+        self._guard = guard
 
     @property
-    def specs(self) -> Sequence[ToolSpec]:
-        return SPECS
+    def spec(self) -> ToolSpec:
+        return self.SPEC
 
-    def run(self, call: ToolCall) -> str:
-        handler = self._handlers.get(call.name)
-        if handler is None:
-            return f"error: unknown tool {call.name!r}"
-        try:
-            return handler(**call.arguments)
-        except SafetyError as e:
-            return f"error: {e}"
-        except Exception as e:  # bad arguments, disk errors, ...: the model must get a text reply
-            return f"error: {e}"
 
-    # --- read ---------------------------------------------------------------
+class ListFiles(_FileTool):
+    SPEC = _spec(
+        "list_files", "List the files and folders in a folder of the working folder.",
+        {"path": {"type": "string", "description": "Folder to list. Use '.' for the working folder."}},
+        [],
+    )
 
-    def _list_files(self, path: str = ".") -> str:
+    def run(self, path: str = ".") -> str:
         real = self._guard.resolve(path, allow_root=True)
         if not os.path.isdir(real):
             raise SafetyError(f"{path!r} is not a folder")
@@ -90,7 +68,11 @@ class FileTools(ToolSet):
         more = len(entries) - len(shown)
         return "\n".join(shown) + (f"\n... and {more} more" if more else "")
 
-    def _read_file(self, path: str) -> str:
+
+class ReadFile(_FileTool):
+    SPEC = _spec("read_file", "Read a text file.", {"path": PATH}, ["path"])
+
+    def run(self, path: str) -> str:
         real = self._guard.resolve(path)
         if not os.path.isfile(real):
             raise SafetyError(f"{path!r} is not a file")
@@ -104,9 +86,14 @@ class FileTools(ToolSet):
         except UnicodeDecodeError:
             raise SafetyError(f"{path!r} is not a UTF-8 text file")
 
-    # --- create / update / delete ---------------------------------------------
 
-    def _create_file(self, path: str, content: str) -> str:
+class CreateFile(_FileTool):
+    SPEC = _spec(
+        "create_file", "Create a new text file. Fails if the file already exists.",
+        {"path": PATH, "content": CONTENT}, ["path", "content"],
+    )
+
+    def run(self, path: str, content: str) -> str:
         real = self._guard.resolve(path)
         _check_content(content)
         if os.path.lexists(real):
@@ -116,7 +103,14 @@ class FileTools(ToolSet):
             f.write(content)
         return f"created {path}"
 
-    def _update_file(self, path: str, content: str) -> str:
+
+class UpdateFile(_FileTool):
+    SPEC = _spec(
+        "update_file", "Replace the whole content of an existing text file.",
+        {"path": PATH, "content": CONTENT}, ["path", "content"],
+    )
+
+    def run(self, path: str, content: str) -> str:
         real = self._guard.resolve(path)
         _check_content(content)
         if not os.path.isfile(real):
@@ -125,9 +119,19 @@ class FileTools(ToolSet):
             f.write(content)
         return f"updated {path}"
 
-    def _delete_file(self, path: str) -> str:
+
+class DeleteFile(_FileTool):
+    SPEC = _spec("delete_file", "Delete an existing file. Folders cannot be deleted.", {"path": PATH}, ["path"])
+
+    def run(self, path: str) -> str:
         real = self._guard.resolve(path)
         if not os.path.isfile(real):
             raise SafetyError(f"{path!r} is not a file (folders cannot be deleted)")
         os.remove(real)
         return f"deleted {path}"
+
+
+def builtin_tools(root: "str | Path") -> List[Tool]:
+    """The built-in tools, all confined to `root` by one shared guard."""
+    guard = Guard(root)
+    return [ListFiles(guard), ReadFile(guard), CreateFile(guard), UpdateFile(guard), DeleteFile(guard)]
