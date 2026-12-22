@@ -2,15 +2,28 @@
 
 from __future__ import annotations
 
+import os
+import sys
+
 from .application.chat_session import ChatSession
 from .infrastructure.factory import create_model
+from .infrastructure.file_tools import FileTools
 from .interface.cli import Repl
+from .interface.trust import ensure_trusted
 
-SYSTEM_PROMPT = "You are a helpful coding assistant. Be concise."
+SYSTEM_PROMPT = (
+    "You are a helpful coding assistant. Be concise. "
+    "You can list, read, create, update and delete text files with the file tools. "
+    "Paths are relative to the folder the user started codeagent in."
+)
 
 
 def main() -> None:
-    session = ChatSession(create_model(), SYSTEM_PROMPT)
+    folder = os.getcwd()
+    # Nothing below runs, and the model is never contacted, until the folder is trusted.
+    if not ensure_trusted(folder):
+        sys.exit(1)
+    session = ChatSession(create_model(), SYSTEM_PROMPT, tools=FileTools(folder))
     Repl(session).run()
 
 if __name__ == "__main__":

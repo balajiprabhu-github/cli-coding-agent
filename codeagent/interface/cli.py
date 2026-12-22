@@ -5,8 +5,18 @@ from __future__ import annotations
 import json
 import sys
 
-from ..application.chat_session import ChatSession
+from ..application.chat_session import ChatSession, ToolRun
+from .progress import Spinner
 from .welcome import show_welcome
+
+
+def _describe(run: ToolRun) -> str:
+    """One line for the terminal: the call, then the first line of its result."""
+    args = ", ".join(f"{k}={v!r}" for k, v in run.call.arguments.items())
+    first = run.result.splitlines()[0] if run.result else ""
+    if len(first) > 80:
+        first = first[:77] + "..."
+    return f"{run.call.name}({args}) -> {first}"
 
 
 class Repl:
@@ -58,6 +68,7 @@ class Repl:
                 "model": self._session.model_name,
                 "request": turn.request.to_dict(),
                 "reply": turn.reply,
+                "tool_calls": [call.to_dict() for call in turn.tool_calls],
                 "error": turn.error,
             }
             for number, turn in enumerate(turns[first:], start=first + 1)
@@ -65,10 +76,19 @@ class Repl:
         print(json.dumps(entries if args else entries[0], indent=2, ensure_ascii=False))
 
     def _ask(self, text: str) -> None:
+        spinner = Spinner("thinking")
+        spinner.start()
         try:
             for piece in self._session.ask(text):
-                print(piece, end="", flush=True)
+                spinner.stop()  # clear the spinner before anything is printed
+                if isinstance(piece, ToolRun):
+                    print(f"\n  [tool] {_describe(piece)}")
+                    spinner.start("thinking")  # the model reads the result next
+                else:
+                    print(piece, end="", flush=True)
             print()
         except Exception as e:  # server down, model missing, ...
             print()
             print(f"error: {e}", file=sys.stderr)
+        finally:
+            spinner.stop()
