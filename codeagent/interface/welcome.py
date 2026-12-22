@@ -1,4 +1,4 @@
-"""Terminal UI: the welcome panel shown when the REPL starts."""
+"""The welcome panel shown when the REPL starts."""
 
 from __future__ import annotations
 

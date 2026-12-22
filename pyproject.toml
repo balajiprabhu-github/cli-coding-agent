@@ -9,8 +9,7 @@ requires-python = ">=3.9"
 dependencies = ["ollama>=0.4.0"]
 
 [project.scripts]
-codeagent = "agent:main"
+codeagent = "codeagent.main:main"
 
-[tool.setuptools]
-py-modules = ["agent", "ui"]
-packages = ["providers"]
+[tool.setuptools.packages.find]
+include = ["codeagent*"]
