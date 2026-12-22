@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Iterator, Sequence
+from typing import Iterator
 
-from .message import Message
+from .message import ChatRequest
 
 
 class ChatModel(ABC):
@@ -17,5 +17,5 @@ class ChatModel(ABC):
         """Human-readable label, e.g. 'ollama:qwen3.5:9b'."""
 
     @abstractmethod
-    def stream(self, messages: Sequence[Message], system: str) -> Iterator[str]:
+    def stream(self, request: ChatRequest) -> Iterator[str]:
         """Yield the assistant's reply as text chunks."""

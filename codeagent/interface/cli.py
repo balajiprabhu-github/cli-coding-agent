@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 
 from ..application.chat_session import ChatSession
@@ -35,7 +36,33 @@ class Repl:
                     print(f"[{m.role.value}] {m.content[:80]}")
                 continue
 
+            if user_input.split()[0] == "/inspect":
+                self._inspect(user_input.split()[1:])
+                continue
+
             self._ask(user_input)
+
+    def _inspect(self, args: list) -> None:
+        """Print the JSON requests sent to the model: the latest, or all with `all`."""
+        if args not in ([], ["all"]):
+            print("usage: /inspect [all]")
+            return
+        turns = self._session.turns
+        if not turns:
+            print("(nothing has been sent to the model yet)")
+            return
+        first = 0 if args else len(turns) - 1
+        entries = [
+            {
+                "turn": number,
+                "model": self._session.model_name,
+                "request": turn.request.to_dict(),
+                "reply": turn.reply,
+                "error": turn.error,
+            }
+            for number, turn in enumerate(turns[first:], start=first + 1)
+        ]
+        print(json.dumps(entries if args else entries[0], indent=2, ensure_ascii=False))
 
     def _ask(self, text: str) -> None:
         try:

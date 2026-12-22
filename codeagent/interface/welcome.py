@@ -11,6 +11,7 @@ CYAN, BOLD, DIM = "36", "1", "2"
 COMMANDS = [
     ("/clear", "forget the conversation"),
     ("/history", "show the messages so far"),
+    ("/inspect [all]", "show the request sent to the model"),
     ("/exit", "quit (or Ctrl+D)"),
 ]
 
@@ -54,6 +55,7 @@ def show_welcome(model: str) -> None:
     row(f"model   {model}")
     row(f"folder  {cwd}")
     row()
+    pad = max(len(command) for command, _ in COMMANDS) + 2
     for command, help_text in COMMANDS:
-        row(f"{command:<10}{help_text}", DIM)
+        row(f"{command:<{pad}}{help_text}", DIM)
     print(_paint("╰" + "─" * (width + 2) + "╯", CYAN))
