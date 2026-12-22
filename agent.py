@@ -13,11 +13,11 @@ Run:  .venv/bin/python agent.py
 
 import sys
 
-from provider import get_provider
+from providers import get_provider
 
 SYSTEM_PROMPT = "You are a helpful coding assistant. Be concise."
 
-# Which model backend to use is chosen in provider.py (PROVIDER / MODEL env vars).
+# Which model backend to use is chosen in providers/__init__.py (PROVIDER / MODEL env vars).
 provider = get_provider()
 
 

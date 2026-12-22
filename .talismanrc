@@ -1,4 +1,0 @@
-fileignoreconfig:
-- filename: provider.py
-  checksum: 3348518327761baabd7db3e6da439e77745056d74bd13eea20bbf7ce8052046c
-version: "1.0"
