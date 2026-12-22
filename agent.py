@@ -14,6 +14,7 @@ Run:  .venv/bin/python agent.py
 import sys
 
 from providers import get_provider
+from ui import show_welcome
 
 SYSTEM_PROMPT = "You are a helpful coding assistant. Be concise."
 
@@ -33,7 +34,7 @@ def stream_reply(messages: list) -> str:
 
 
 def main() -> None:
-    print(f"Chatting with {provider.name}. Commands: /clear  /history  /exit")
+    show_welcome(provider.name)
     messages: list = []  # <- the ENTIRE memory of the conversation
 
     while True:

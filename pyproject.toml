@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cli-coding-agent"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = ["ollama>=0.4.0"]
+
+[project.scripts]
+codeagent = "agent:main"
+
+[tool.setuptools]
+py-modules = ["agent", "ui"]
+packages = ["providers"]
