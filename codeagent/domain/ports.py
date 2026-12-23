@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Iterator, Sequence, Union
 
+from .context import Context, ContextSpec
 from .message import ChatRequest, ToolCall, ToolSpec
 
 
@@ -35,6 +36,19 @@ class Tool(ABC):
 
         Raise an exception to report a failure; its message goes back to the model.
         """
+
+
+class ContextProvider(ABC):
+    """One source of extra messages sent before the conversation."""
+
+    @property
+    @abstractmethod
+    def spec(self) -> ContextSpec:
+        """The unique name and description of this source."""
+
+    @abstractmethod
+    def provide(self) -> Context:
+        """Return the messages to send now. Called on every request."""
 
 
 class ToolSet(ABC):

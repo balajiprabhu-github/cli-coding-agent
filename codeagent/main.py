@@ -8,6 +8,7 @@ import sys
 from .application.chat_session import ChatSession
 from .application.context_registry import ContextRegistry
 from .application.tool_registry import ToolRegistry
+from .infrastructure.agent_md import AgentMd
 from .infrastructure.factory import create_model
 from .infrastructure.file_tools import builtin_tools
 from .interface.cli import Repl
@@ -28,7 +29,9 @@ def main() -> None:
     tools = ToolRegistry()
     for tool in builtin_tools(folder):
         tools.register(tool)
-    session = ChatSession(create_model(), SYSTEM_PROMPT, tools=tools, context=ContextRegistry())
+    context = ContextRegistry()
+    context.register(AgentMd(folder))
+    session = ChatSession(create_model(), SYSTEM_PROMPT, tools=tools, context=context)
     Repl(session).run()
 
 if __name__ == "__main__":
